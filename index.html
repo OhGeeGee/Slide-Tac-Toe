@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Slide Tac Toe</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:        #0d0d0d;
+      --panel:     #161616;
+      --border:    #2a2a2a;
+      --accent:    #e8ff47;
+      --x-color:   #ff4d6d;
+      --o-color:   #4daaff;
+      --text:      #f0f0f0;
+      --muted:     #555;
+      --cell-size: 100px;
+      --gap:       7px;
+      --grid-n:    3;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2.5vw, 18px);
+      padding: clamp(12px, 4vw, 24px);
+    }
+
+    /* HEADER */
+    header { text-align: center; }
+    header h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(2.2rem, 7vw, 4rem);
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      line-height: 1;
+    }
+    header p {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* MODE PICKER (Bot / Two Player) */
+    #mode-picker { display: flex; gap: 10px; }
+    .mode-btn {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.65rem, 2.2vw, 0.78rem);
+      letter-spacing: 0.08em;
+      padding: clamp(5px, 1.5vw, 7px) clamp(10px, 3vw, 18px);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s;
+      text-transform: uppercase;
+      min-height: 36px;   /* comfortable tap target */
+    }
+    .mode-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .mode-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      font-weight: 500;
+    }
+
+    /* GRID SIZE PICKER */
+    #size-picker { display: flex; gap: 10px; }
+
+    .size-btn {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.65rem, 2.2vw, 0.78rem);
+      letter-spacing: 0.08em;
+      padding: clamp(5px, 1.5vw, 7px) clamp(10px, 3vw, 18px);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s;
+      text-transform: uppercase;
+      min-height: 36px;
+    }
+    .size-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .size-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      font-weight: 500;
+    }
+
+    /* SCOREBOARD */
+    #scoreboard {
+      display: flex;
+      gap: clamp(14px, 4vw, 28px);
+      font-size: clamp(0.62rem, 2vw, 0.78rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    #scoreboard span { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    #scoreboard strong { font-size: clamp(1.1rem, 4vw, 1.5rem); font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.05em; }
+    .score-x strong { color: var(--x-color); }
+    .score-o strong { color: var(--o-color); }
+    .score-d strong { color: var(--muted); }
+
+    /* HARD MODE TOGGLE */
+    #mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    #mode-toggle .switch { position: relative; width: 36px; height: 20px; }
+    #mode-toggle .switch input { display: none; }
+    #mode-toggle .slider {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 20px;
+      transition: background 0.25s;
+    }
+    #mode-toggle .slider::before {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 3px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: transform 0.25s, background 0.25s;
+    }
+    #mode-toggle input:checked + .slider { background: rgba(255,77,109,0.35); }
+    #mode-toggle input:checked + .slider::before { transform: translateX(16px); background: var(--x-color); }
+    #mode-toggle.active { color: var(--x-color); }
+
+    /* TIMER BAR */
+    #timer-wrap {
+      height: 5px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.3s;
+      width: 300px;
+    }
+    #timer-wrap.visible { opacity: 1; }
+    #timer-bar {
+      height: 100%; width: 100%;
+      background: var(--accent);
+      border-radius: 4px;
+      transform-origin: left;
+      transition: background 0.3s;
+    }
+    #timer-bar.urgent { background: var(--x-color); }
+
+    /* STATUS */
+    #status {
+      font-size: clamp(0.68rem, 2.2vw, 0.82rem);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      min-height: 18px;
+      text-align: center;
+    }
+
+    /* LEGEND */
+    #legend {
+      font-size: clamp(0.58rem, 1.8vw, 0.68rem);
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.8;
+      letter-spacing: 0.05em;
+      padding: 0 8px;
+    }
+
+    /* GAME WRAPPER */
+    #game-wrapper {
+      display: grid;
+      gap: var(--gap);
+      position: relative;  /* needed so the win-line SVG sits on top */
+    }
+
+    /* WIN LINE SVG — absolutely covers the board cells area (inset from arrows) */
+    #win-line-svg {
+      position: absolute;
+      pointer-events: none;   /* clicks pass through to cells/arrows */
+      z-index: 5;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+
+    #win-line-svg line {
+      stroke-linecap: round;
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: drawLine 0.45s ease forwards;
+    }
+
+    @keyframes drawLine {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* CELLS */
+    .cell {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Bebas Neue', sans-serif;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .cell::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.012) 4px);
+      pointer-events: none;
+    }
+    .cell:hover:not(.taken) { background: #1f1f1f; border-color: var(--accent); transform: scale(1.04); }
+    .cell.taken { cursor: default; }
+    .cell[data-symbol="X"] { color: var(--x-color); }
+    .cell[data-symbol="O"] { color: var(--o-color); }
+    .cell.win-cell {
+      background: rgba(232,255,71,0.12);
+      border-color: var(--accent);
+      animation: pulse 0.6s ease infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 0px var(--accent); }
+      to   { box-shadow: 0 0 16px var(--accent); }
+    }
+    @keyframes pop {
+      0%   { transform: scale(0.5); opacity: 0; }
+      70%  { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .cell.pop { animation: pop 0.22s ease forwards; }
+
+    /* Slide animations — use CSS vars so they scale with grid size */
+    @keyframes slide-left {
+      0%   { transform: translateX(0); opacity: 1; }
+      45%  { transform: translateX(calc(-1 * (var(--cell-size) + var(--gap)))); opacity: 0.3; }
+      46%  { transform: translateX(calc((var(--grid-n) - 1) * (var(--cell-size) + var(--gap)))); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slide-right {
+      0%   { transform: translateX(0); opacity: 1; }
+      45%  { transform: translateX(calc(var(--cell-size) + var(--gap))); opacity: 0.3; }
+      46%  { transform: translateX(calc(-1 * (var(--grid-n) - 1) * (var(--cell-size) + var(--gap)))); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slide-up {
+      0%   { transform: translateY(0); opacity: 1; }
+      45%  { transform: translateY(calc(-1 * (var(--cell-size) + var(--gap)))); opacity: 0.3; }
+      46%  { transform: translateY(calc((var(--grid-n) - 1) * (var(--cell-size) + var(--gap)))); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes slide-down {
+      0%   { transform: translateY(0); opacity: 1; }
+      45%  { transform: translateY(calc(var(--cell-size) + var(--gap))); opacity: 0.3; }
+      46%  { transform: translateY(calc(-1 * (var(--grid-n) - 1) * (var(--cell-size) + var(--gap)))); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .cell.slide-left  { animation: slide-left  0.32s ease-in-out forwards; }
+    .cell.slide-right { animation: slide-right 0.32s ease-in-out forwards; }
+    .cell.slide-up    { animation: slide-up    0.32s ease-in-out forwards; }
+    .cell.slide-down  { animation: slide-down  0.32s ease-in-out forwards; }
+
+    /* ARROW BUTTONS */
+    .arrow-btn {
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: clamp(0.7rem, 2.2vw, 0.9rem);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;  /* remove tap flash on iOS */
+      touch-action: manipulation;               /* faster tap response */
+    }
+    .arrow-btn:hover { color: var(--accent); border-color: var(--accent); background: rgba(232,255,71,0.07); }
+    .arrow-btn:active { transform: scale(0.92); }
+
+    /* NEW GAME BUTTON */
+    #new-game-btn {
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.68rem, 2vw, 0.78rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: clamp(8px, 2vw, 9px) clamp(18px, 4vw, 26px);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      min-height: 40px;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    #new-game-btn:hover { background: var(--accent); color: var(--bg); }
+
+    /* RESULT PANEL — shown inline below the board after game ends */
+    #overlay {
+      display: none;        /* hidden until game ends */
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      animation: fadeSlideIn 0.35s ease forwards;
+    }
+    #overlay.show { display: flex; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    #overlay-box {
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 40px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+    }
+    #overlay-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2.4rem;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      line-height: 1;
+    }
+    #overlay-sub { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.08em; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Slide Tac Toe</h1>
+    <p>Place a symbol — or slide a row / column</p>
+  </header>
+
+  <!-- MODE PICKER -->
+  <div id="mode-picker">
+    <button class="mode-btn active" data-mode="bot">vs Bot</button>
+    <button class="mode-btn"        data-mode="2p">Two Player</button>
+  </div>
+
+  <!-- GRID SIZE PICKER -->
+  <div id="size-picker">
+    <button class="size-btn active" data-size="3">3 × 3</button>
+    <button class="size-btn"        data-size="4">4 × 4</button>
+    <button class="size-btn"        data-size="5">5 × 5</button>
+  </div>
+
+  <!-- SCOREBOARD -->
+  <div id="scoreboard">
+    <span class="score-x"><strong id="score-x">0</strong><span id="label-x">You (X)</span></span>
+    <span class="score-d"><strong id="score-d">0</strong>Draws</span>
+    <span class="score-o"><strong id="score-o">0</strong><span id="label-o">Bot (O)</span></span>
+  </div>
+
+  <!-- HARD MODE TOGGLE (hidden in two-player mode) -->
+  <label id="mode-toggle">
+    Hard Mode
+    <span class="switch">
+      <input type="checkbox" id="hard-mode-cb">
+      <span class="slider"></span>
+    </span>
+  </label>
+
+  <!-- TIMER BAR -->
+  <div id="timer-wrap"><div id="timer-bar"></div></div>
+
+  <!-- STATUS -->
+  <div id="status">Your turn</div>
+
+  <!-- LEGEND -->
+  <div id="legend">
+    ▲ / ▼ on top/bottom = slide that column &nbsp;|&nbsp; ◀ / ▶ on left/right = slide that row
+  </div>
+
+  <!-- GAME BOARD + ARROWS -->
+  <div id="game-wrapper">
+    <!-- Win line SVG is injected here by buildBoard() -->
+  </div>
+
+  <!-- RESULT PANEL — appears here, below the board, after game ends -->
+  <div id="overlay">
+    <div id="overlay-box">
+      <div id="overlay-title">—</div>
+      <div id="overlay-sub">—</div>
+      <button onclick="startNewGame()" style="
+        background:transparent;border:1.5px solid var(--accent);color:var(--accent);
+        font-family:'DM Mono',monospace;font-size:0.78rem;letter-spacing:0.12em;
+        text-transform:uppercase;padding:9px 26px;border-radius:6px;cursor:pointer;margin-top:4px;
+      ">Play Again</button>
+    </div>
+  </div>
+
+  <!-- NEW GAME BUTTON -->
+  <button id="new-game-btn">New Game</button>
+
+  <script>
+    /* ============================================================
+       CONFIGURATION — cell sizes computed from available screen width
+       so the board always fits on any device.
+       Layout per grid: arrowW + N*cellSize + (N-1)*gap + arrowW <= availableW
+    ============================================================ */
+    function getGridConfig(n) {
+      const arrowW   = 36;
+      const gap      = 6;
+      const padding  = 32;   // total horizontal page padding
+      const availW   = Math.min(window.innerWidth, 520) - padding;
+      // Max cell size: fill available width
+      const maxCell  = Math.floor((availW - 2 * arrowW - (n - 1) * gap) / n);
+      // Cap at desktop-comfortable maximums per grid size
+      const caps     = { 3: 108, 4: 84, 5: 68 };
+      const cellSize = Math.min(maxCell, caps[n]);
+      // Font scales with cell size
+      const fontSize = Math.round(cellSize * 0.42) + "px";
+      return { cellSize, gap, arrowW, fontSize };
+    }
+
+    /* ============================================================
+       GAME STATE
+    ============================================================ */
+    let N = 3;              // current grid size: 3, 4, or 5
+    let board = [];         // flat array, length N*N, values: null | "X" | "O"
+    let playerTurn = true;  // in bot mode: true=player, false=bot
+                            // in 2P mode: true=P1(X), false=P2(O)
+    let gameOver = false;
+    let isAnimating = false;
+    let playerGoesFirst = true;
+    let twoPlayerMode = false;  // false = vs Bot, true = Two Player
+
+    // Scores reset when grid size or mode changes
+    let scores = { X: 0, O: 0, D: 0 };
+
+    // Hard mode
+    const TURN_SECONDS = 5;
+    let hardMode = false;
+    let timerInterval = null;
+    let timerSecondsLeft = TURN_SECONDS;
+
+    /* ============================================================
+       HELPER — flat index from row, col
+    ============================================================ */
+    function idx(row, col) { return row * N + col; }
+
+    /* ============================================================
+       WIN LINES — built dynamically for the current N
+       Win = all N cells in a row, column, or diagonal are the same symbol
+    ============================================================ */
+    function buildWinLines() {
+      const lines = [];
+      // Rows
+      for (let r = 0; r < N; r++) {
+        const line = [];
+        for (let c = 0; c < N; c++) line.push(idx(r, c));
+        lines.push(line);
+      }
+      // Columns
+      for (let c = 0; c < N; c++) {
+        const line = [];
+        for (let r = 0; r < N; r++) line.push(idx(r, c));
+        lines.push(line);
+      }
+      // Main diagonal ↘
+      const d1 = [];
+      for (let i = 0; i < N; i++) d1.push(idx(i, i));
+      lines.push(d1);
+      // Anti diagonal ↙
+      const d2 = [];
+      for (let i = 0; i < N; i++) d2.push(idx(i, N - 1 - i));
+      lines.push(d2);
+      return lines;
+    }
+
+    let WIN_LINES = buildWinLines();
+
+    /* ============================================================
+       CHECK WINNER on any board array
+       Scans ALL win lines for both symbols.
+       Returns:
+         { winner: "X", line }   — X wins alone
+         { winner: "O", line }   — O wins alone
+         { winner: "DRAW" }      — both completed equal lines simultaneously
+         null                    — no win yet
+    ============================================================ */
+    function checkWinner(b) {
+      const xLines = [];
+      const oLines = [];
+
+      for (let line of WIN_LINES) {
+        const first = b[line[0]];
+        if (!first) continue;
+        if (line.every(i => b[i] === first)) {
+          if (first === "X") xLines.push(line);
+          else               oLines.push(line);
+        }
+      }
+
+      const xWins = xLines.length > 0;
+      const oWins = oLines.length > 0;
+
+      // Both completed the same number of lines simultaneously → draw
+      if (xWins && oWins) return { winner: "DRAW" };
+      if (xWins) return { winner: "X", line: xLines[0] };
+      if (oWins) return { winner: "O", line: oLines[0] };
+      return null;
+    }
+
+    /* ============================================================
+       SHIFT FUNCTIONS — generic for any N
+    ============================================================ */
+    function shiftRowLeft(row) {
+      // [a, b, c, d] → [b, c, d, a]
+      const s = row * N;
+      const saved = board[s];
+      for (let c = 0; c < N - 1; c++) board[s + c] = board[s + c + 1];
+      board[s + N - 1] = saved;
+    }
+
+    function shiftRowRight(row) {
+      // [a, b, c, d] → [d, a, b, c]
+      const s = row * N;
+      const saved = board[s + N - 1];
+      for (let c = N - 1; c > 0; c--) board[s + c] = board[s + c - 1];
+      board[s] = saved;
+    }
+
+    function shiftColUp(col) {
+      // top cell wraps to bottom
+      const saved = board[idx(0, col)];
+      for (let r = 0; r < N - 1; r++) board[idx(r, col)] = board[idx(r + 1, col)];
+      board[idx(N - 1, col)] = saved;
+    }
+
+    function shiftColDown(col) {
+      // bottom cell wraps to top
+      const saved = board[idx(N - 1, col)];
+      for (let r = N - 1; r > 0; r--) board[idx(r, col)] = board[idx(r - 1, col)];
+      board[idx(0, col)] = saved;
+    }
+
+    /* ============================================================
+       APPLY A SHIFT to any board array (used for AI look-ahead)
+    ============================================================ */
+    function applyShiftToBoard(b, shift) {
+      // Temporarily swap global board reference so shift functions work on b
+      const saved = board;
+      board = b;
+      if      (shift.type === "row-left")  shiftRowLeft(shift.index);
+      else if (shift.type === "row-right") shiftRowRight(shift.index);
+      else if (shift.type === "col-up")    shiftColUp(shift.index);
+      else if (shift.type === "col-down")  shiftColDown(shift.index);
+      board = saved;
+    }
+
+    function buildAllShifts() {
+      const shifts = [];
+      for (let i = 0; i < N; i++) {
+        shifts.push({ type: "row-left",  index: i });
+        shifts.push({ type: "row-right", index: i });
+        shifts.push({ type: "col-up",    index: i });
+        shifts.push({ type: "col-down",  index: i });
+      }
+      return shifts;
+    }
+
+    /* ============================================================
+       Bot AI
+       Returns { shifted: {type, index} } if Bot shifted, else null.
+    ============================================================ */
+    function botMove() {
+      // 1. Win by placing O
+      for (let i = 0; i < N * N; i++) {
+        if (!board[i]) {
+          board[i] = "O";
+          if (checkWinner(board)) return null;
+          board[i] = null;
+        }
+      }
+      // 2. Block player win by placing
+      for (let i = 0; i < N * N; i++) {
+        if (!board[i]) {
+          board[i] = "X";
+          if (checkWinner(board)) { board[i] = "O"; return null; }
+          board[i] = null;
+        }
+      }
+      // 3. Win by shifting
+      const shifts = buildAllShifts();
+      for (let s of shifts) {
+        const test = [...board];
+        applyShiftToBoard(test, s);
+        const result = checkWinner(test);
+        if (result && result.winner === "O") {
+          applyShiftToBoard(board, s);
+          return { shifted: s };
+        }
+      }
+      // 4. Take centre
+      const mid = Math.floor(N / 2);
+      if (!board[idx(mid, mid)]) { board[idx(mid, mid)] = "O"; return null; }
+      // 5. Place anywhere empty
+      const empty = board.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
+      if (empty.length > 0) {
+        board[empty[Math.floor(Math.random() * empty.length)]] = "O";
+        return null;
+      }
+      // 6. Random shift
+      if (shifts.length > 0) {
+        const s = shifts[Math.floor(Math.random() * shifts.length)];
+        applyShiftToBoard(board, s);
+        return { shifted: s };
+      }
+      return null;
+    }
+
+    /* ============================================================
+       RENDER — sync DOM to board array
+    ============================================================ */
+    function render() {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const cell = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+          if (!cell) continue;
+          const val = board[idx(r, c)];
+          cell.textContent    = val || "";
+          cell.dataset.symbol = val || "";
+          cell.classList.toggle("taken", !!val);
+          cell.classList.remove("win-cell", "pop");
+        }
+      }
+      document.getElementById("score-x").textContent = scores.X;
+      document.getElementById("score-o").textContent = scores.O;
+      document.getElementById("score-d").textContent = scores.D;
+    }
+
+    /* ============================================================
+       AFTER EVERY MOVE — check win / draw, switch turns
+    ============================================================ */
+    function afterMove() {
+      render();
+      const result = checkWinner(board);
+
+      if (result) {
+        gameOver = true;
+        stopTimer();
+
+        if (result.winner === "DRAW") {
+          // Both symbols aligned simultaneously — counts as a draw
+          scores.D++;
+          render();
+          const drawNext = twoPlayerMode
+            ? `— ${playerGoesFirst ? "P2" : "P1"} goes first next round.`
+            : `— ${playerGoesFirst ? "Bot" : "You"} goes first next round.`;
+          showOverlay("Draw!", `Both aligned at once! ${drawNext}`);
+          return;
+        }
+
+        // Single winner
+        result.line.forEach(i => {
+          const r = Math.floor(i / N), c = i % N;
+          document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`).classList.add("win-cell");
+        });
+        scores[result.winner]++;
+        render();
+        // Draw the winning line (small delay so win-cell highlight renders first)
+        setTimeout(() => drawWinLine(result.line, result.winner), 80);
+        const isPlayer = result.winner === "X";
+        const winTitle = twoPlayerMode
+          ? (isPlayer ? "Player 1 Wins!" : "Player 2 Wins!")
+          : (isPlayer ? "You Win!" : "Bot Wins");
+        const winSub = twoPlayerMode
+          ? (isPlayer ? "Well played, P1!" : "Well played, P2!")
+          : (isPlayer ? "Nice move!" : "The machine prevails... for now.");
+        const nextMsg = twoPlayerMode
+          ? `— ${playerGoesFirst ? "P2" : "P1"} goes first next round.`
+          : `— ${playerGoesFirst ? "Bot" : "You"} goes first next round.`;
+        showOverlay(winTitle, winSub + " " + nextMsg);
+        return;
+      }
+
+      if (board.every(v => v !== null)) {
+        scores.D++;
+        render();
+        gameOver = true;
+        stopTimer();
+        const drawNext = twoPlayerMode
+          ? `— ${playerGoesFirst ? "P2" : "P1"} goes first next round.`
+          : `— ${playerGoesFirst ? "Bot" : "You"} goes first next round.`;
+        showOverlay("Draw!", `No winner this time. ${drawNext}`);
+        return;
+      }
+
+      playerTurn = !playerTurn;
+      updateStatus();
+
+      if (!twoPlayerMode) {
+        // Bot mode: start timer for player; trigger bot when it's bot's turn
+        startTimer();
+        if (!playerTurn) triggerBotTurn();
+      }
+      // Two-player mode: no timer, no bot — just wait for next human input
+    }
+
+    /* ============================================================
+       TIMER
+    ============================================================ */
+    function startTimer() {
+      stopTimer();
+      if (!hardMode || !playerTurn || gameOver) return;
+      timerSecondsLeft = TURN_SECONDS;
+      updateTimerBar();
+      timerInterval = setInterval(() => {
+        timerSecondsLeft -= 0.05;
+        updateTimerBar();
+        if (timerSecondsLeft <= 0) {
+          stopTimer();
+          gameOver = true;
+          scores.O++;
+          render();
+          showOverlay("Time's Up!", `Too slow! — ${playerGoesFirst ? "Bot" : "You"} goes first next round.`);
+          // (Hard mode only applies in bot mode, so no 2P check needed here)
+        }
+      }, 50);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      const bar = document.getElementById("timer-bar");
+      bar.style.transform = "scaleX(1)";
+      bar.classList.remove("urgent");
+    }
+
+    function updateTimerBar() {
+      const fraction = Math.max(0, timerSecondsLeft / TURN_SECONDS);
+      document.getElementById("timer-bar").style.transform = `scaleX(${fraction})`;
+      document.getElementById("timer-bar").classList.toggle("urgent", timerSecondsLeft <= 2);
+    }
+
+    /* ============================================================
+       WIN LINE — draws an SVG line through the winning cells
+    ============================================================ */
+    function drawWinLine(winLine, winner) {
+      const svg = document.getElementById("win-line-svg");
+      if (!svg) return;
+
+      // The SVG covers the full game-wrapper (including arrow columns).
+      // We need the centre point of each cell relative to the wrapper.
+      const wrapper = document.getElementById("game-wrapper");
+      const wrapRect = wrapper.getBoundingClientRect();
+
+      // Get the first and last cell in the winning line
+      const firstIdx = winLine[0];
+      const lastIdx  = winLine[winLine.length - 1];
+
+      function cellCenter(flatIdx) {
+        const r = Math.floor(flatIdx / N);
+        const c = flatIdx % N;
+        const cell = document.querySelector(`.cell[data-row="${r}"][data-col="${c}"]`);
+        if (!cell) return { x: 0, y: 0 };
+        const rect = cell.getBoundingClientRect();
+        return {
+          x: rect.left - wrapRect.left + rect.width  / 2,
+          y: rect.top  - wrapRect.top  + rect.height / 2,
+        };
+      }
+
+      const p1 = cellCenter(firstIdx);
+      const p2 = cellCenter(lastIdx);
+
+      // Line colour matches the winner's symbol colour
+      const colour = winner === "X"
+        ? getComputedStyle(document.documentElement).getPropertyValue("--x-color").trim()
+        : getComputedStyle(document.documentElement).getPropertyValue("--o-color").trim();
+
+      // Clear any old line
+      svg.innerHTML = "";
+
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", p1.x);
+      line.setAttribute("y1", p1.y);
+      line.setAttribute("x2", p2.x);
+      line.setAttribute("y2", p2.y);
+      line.setAttribute("stroke", colour);
+      line.setAttribute("stroke-width", "5");
+      line.setAttribute("stroke-linecap", "round");
+      // Measure actual line length for precise dash animation
+      const length = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      line.setAttribute("stroke-dasharray", length);
+      line.setAttribute("stroke-dashoffset", length);
+      line.style.animation = "drawLine 0.45s ease forwards";
+
+      svg.appendChild(line);
+    }
+
+    function clearWinLine() {
+      const svg = document.getElementById("win-line-svg");
+      if (svg) svg.innerHTML = "";
+    }
+
+    /* ============================================================
+       STATUS
+    ============================================================ */
+    function updateStatus() {
+      if (twoPlayerMode) {
+        document.getElementById("status").textContent =
+          playerTurn ? "Player 1's turn  (X)" : "Player 2's turn  (O)";
+      } else {
+        document.getElementById("status").textContent =
+          playerTurn ? "Your turn" : "";
+      }
+    }
+
+    /* ============================================================
+       UPDATE SCOREBOARD LABELS — swap between bot/2P names
+    ============================================================ */
+    function updateScoreLabels() {
+      document.getElementById("label-x").textContent = twoPlayerMode ? "Player 1 (X)" : "You (X)";
+      document.getElementById("label-o").textContent = twoPlayerMode ? "Player 2 (O)" : "Bot (O)";
+    }
+
+    /* ============================================================
+       TRIGGER Bot TURN — random 1-3s delay with thinking dots
+    ============================================================ */
+    function triggerBotTurn() {
+      // Random delay between 1000ms and 3000ms
+      const delay = 1000 + Math.random() * 2000;
+
+      // Show animated "System is thinking" with dots
+      const statusEl = document.getElementById("status");
+      statusEl.textContent = "System is thinking";
+      let dots = 0;
+      const thinkInterval = setInterval(() => {
+        dots = (dots + 1) % 4;
+        statusEl.textContent = "System is thinking" + ".".repeat(dots);
+      }, 350);
+
+      setTimeout(() => {
+        clearInterval(thinkInterval);
+        statusEl.textContent = "";
+        if (!gameOver) {
+          const res = botMove();
+          if (res && res.shifted) {
+            animateShift(res.shifted.type, res.shifted.index, () => afterMove());
+          } else {
+            afterMove();
+          }
+        }
+      }, delay);
+    }
+
+    /* ============================================================
+       OVERLAY
+    ============================================================ */
+    function showOverlay(title, sub) {
+      document.getElementById("overlay-title").textContent = title;
+      document.getElementById("overlay-sub").textContent   = sub;
+      document.getElementById("overlay").classList.add("show");
+    }
+    function hideOverlay() {
+      document.getElementById("overlay").classList.remove("show");
+    }
+
+    /* ============================================================
+       NEW GAME — alternate first player, keep scores
+    ============================================================ */
+    function startNewGame() {
+      playerGoesFirst = !playerGoesFirst;
+      board       = Array(N * N).fill(null);
+      // In 2P mode, playerGoesFirst means P1(X) goes first; false means P2(O) goes first
+      playerTurn  = playerGoesFirst;
+      gameOver    = false;
+      isAnimating = false;
+      stopTimer();
+      hideOverlay();
+      buildBoard();
+      clearWinLine();
+      render();
+      updateStatus();
+
+      if (!twoPlayerMode) {
+        if (playerTurn) startTimer();
+        if (!playerTurn) triggerBotTurn();
+      }
+      // Two-player: both sides are human, just wait for input
+    }
+
+    /* ============================================================
+       PLAYER INPUT
+    ============================================================ */
+    function handleCellClick(row, col) {
+      // In 2P mode both players use this handler; in bot mode only playerTurn=true
+      if (gameOver || isAnimating) return;
+      if (!twoPlayerMode && !playerTurn) return;  // bot's turn — ignore clicks
+      if (board[idx(row, col)] !== null) return;
+      stopTimer();
+      // Place the correct symbol for the current turn
+      const symbol = playerTurn ? "X" : "O";
+      board[idx(row, col)] = symbol;
+      document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`).classList.add("pop");
+      afterMove();
+    }
+
+    function handleArrow(dir, index) {
+      if (gameOver || isAnimating) return;
+      if (!twoPlayerMode && !playerTurn) return;  // bot's turn — ignore
+      stopTimer();
+      // Apply the shift to the board data immediately (before animating)
+      // so that when the animation completes, the DOM already shows the right values.
+      if      (dir === "row-left")  shiftRowLeft(index);
+      else if (dir === "row-right") shiftRowRight(index);
+      else if (dir === "col-up")    shiftColUp(index);
+      else if (dir === "col-down")  shiftColDown(index);
+      animateShift(dir, index, () => afterMove());
+    }
+
+    /* ============================================================
+       ANIMATE SHIFT
+       The board data has ALREADY been shifted before this is called.
+       We animate by:
+         1. Snapshot the current DOM text (old values) into data-prev
+         2. Immediately write the new (post-shift) values into the cells
+            but keep them invisible (opacity 0)
+         3. Play the slide-in animation — cells appear to arrive from
+            the direction they came from, revealing the new values
+         4. On completion, clean up and call callback
+       This eliminates the end-of-animation flash entirely.
+    ============================================================ */
+    function animateShift(dir, index, callback) {
+      const animClass = {
+        "row-left": "slide-left", "row-right": "slide-right",
+        "col-up":   "slide-up",   "col-down":  "slide-down"
+      }[dir];
+
+      // Collect the affected cells
+      const cells = [];
+      if (dir === "row-left" || dir === "row-right") {
+        for (let c = 0; c < N; c++)
+          cells.push(document.querySelector(`.cell[data-row="${index}"][data-col="${c}"]`));
+      } else {
+        for (let r = 0; r < N; r++)
+          cells.push(document.querySelector(`.cell[data-row="${r}"][data-col="${index}"]`));
+      }
+
+      // Write the new (already-shifted) board values into the cells now,
+      // before the animation starts — no more stale content at the end.
+      cells.forEach(c => {
+        if (!c) return;
+        const r   = parseInt(c.dataset.row);
+        const col = parseInt(c.dataset.col);
+        const val = board[idx(r, col)];
+        c.textContent    = val || "";
+        c.dataset.symbol = val || "";
+        c.classList.toggle("taken", !!val);
+        // Kick off animation
+        c.classList.remove(animClass);
+        void c.offsetWidth;   // force reflow so animation restarts cleanly
+        c.classList.add(animClass);
+      });
+
+      isAnimating = true;
+      setTimeout(() => {
+        cells.forEach(c => c && c.classList.remove(animClass));
+        isAnimating = false;
+        callback();
+      }, 320);
+    }
+
+    /* ============================================================
+       BUILD BOARD DOM — redraws the grid for current N
+    ============================================================ */
+    function buildBoard() {
+      const wrapper  = document.getElementById("game-wrapper");
+      const cfg      = getGridConfig(N);
+      const cellSize = cfg.cellSize;
+      const gap      = cfg.gap;
+      const arrowW   = cfg.arrowW;
+
+      // Update CSS variables — slide animations read these
+      document.documentElement.style.setProperty("--cell-size", cellSize + "px");
+      document.documentElement.style.setProperty("--gap", gap + "px");
+      document.documentElement.style.setProperty("--grid-n", N);
+
+      // CSS grid layout:
+      //   col 1        = left arrow column
+      //   cols 2..N+1  = board cells
+      //   col N+2      = right arrow column
+      //   (same pattern for rows)
+      wrapper.style.gridTemplateColumns = `${arrowW}px repeat(${N}, ${cellSize}px) ${arrowW}px`;
+      wrapper.style.gridTemplateRows    = `${arrowW}px repeat(${N}, ${cellSize}px) ${arrowW}px`;
+      wrapper.innerHTML = "";
+
+      // Create the SVG overlay for drawing the win line
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "win-line-svg");
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      wrapper.appendChild(svg);
+
+      // Board cells — placed at grid rows 2..N+1 and cols 2..N+1
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const cell = document.createElement("div");
+          cell.className        = "cell";
+          cell.dataset.row      = r;
+          cell.dataset.col      = c;
+          cell.style.gridColumn = c + 2;
+          cell.style.gridRow    = r + 2;
+          cell.style.fontSize   = cfg.fontSize;
+          cell.addEventListener("click", () => handleCellClick(r, c));
+          wrapper.appendChild(cell);
+        }
+      }
+
+      // Arrow buttons for each row and column
+      for (let i = 0; i < N; i++) {
+        // ▲ above col i — slides column UP
+        addArrow(wrapper, "col-up",    i, "▲", i + 2,     1    );
+        // ▼ below col i — slides column DOWN
+        addArrow(wrapper, "col-down",  i, "▼", i + 2,     N + 2);
+        // ◀ left of row i — slides row LEFT
+        addArrow(wrapper, "row-left",  i, "◀", 1,         i + 2);
+        // ▶ right of row i — slides row RIGHT
+        addArrow(wrapper, "row-right", i, "▶", N + 2,     i + 2);
+      }
+
+      // Sync timer bar width to board width
+      const boardWidth = N * cellSize + (N - 1) * gap;
+      document.getElementById("timer-wrap").style.width = boardWidth + "px";
+    }
+
+    function addArrow(wrapper, dir, index, label, gridCol, gridRow) {
+      const btn             = document.createElement("button");
+      btn.className         = "arrow-btn";
+      btn.dataset.dir       = dir;
+      btn.dataset.index     = index;
+      btn.textContent       = label;
+      btn.style.gridColumn  = gridCol;
+      btn.style.gridRow     = gridRow;
+      btn.addEventListener("click", () => handleArrow(dir, index));
+      wrapper.appendChild(btn);
+    }
+
+    /* ============================================================
+       MODE PICKER (Bot vs Two Player)
+    ============================================================ */
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const newMode = btn.dataset.mode;
+        const is2P = newMode === "2p";
+        if (is2P === twoPlayerMode) return;
+
+        twoPlayerMode = is2P;
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        // Hide hard mode toggle and timer in 2P mode
+        document.getElementById("mode-toggle").style.display = is2P ? "none" : "flex";
+        document.getElementById("timer-wrap").style.display  = is2P ? "none" : "block";
+        if (is2P && hardMode) {
+          hardMode = false;
+          document.getElementById("hard-mode-cb").checked = false;
+          document.getElementById("mode-toggle").classList.remove("active");
+        }
+
+        scores          = { X: 0, O: 0, D: 0 };
+        playerGoesFirst = true;
+        updateScoreLabels();
+
+        stopTimer();
+        hideOverlay();
+        board       = Array(N * N).fill(null);
+        playerTurn  = true;
+        gameOver    = false;
+        isAnimating = false;
+        buildBoard();
+        clearWinLine();
+        render();
+        updateStatus();
+      });
+    });
+
+    /* ============================================================
+       GRID SIZE PICKER
+    ============================================================ */
+    document.querySelectorAll(".size-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const newN = parseInt(btn.dataset.size);
+        if (newN === N) return;
+
+        N = newN;
+        WIN_LINES       = buildWinLines();   // rebuild win lines for new size
+        scores          = { X: 0, O: 0, D: 0 };
+        playerGoesFirst = true;
+
+        document.querySelectorAll(".size-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        stopTimer();
+        hideOverlay();
+        board       = Array(N * N).fill(null);
+        playerTurn  = true;
+        gameOver    = false;
+        isAnimating = false;
+
+        buildBoard();
+        render();
+        updateStatus();
+        if (hardMode) startTimer();
+      });
+    });
+
+    /* ============================================================
+       HARD MODE TOGGLE
+    ============================================================ */
+    document.getElementById("hard-mode-cb").addEventListener("change", function() {
+      hardMode = this.checked;
+      document.getElementById("mode-toggle").classList.toggle("active", hardMode);
+      document.getElementById("timer-wrap").classList.toggle("visible", hardMode);
+      startNewGame();
+    });
+
+    /* ============================================================
+       NEW GAME BUTTON
+    ============================================================ */
+    document.getElementById("new-game-btn").addEventListener("click", startNewGame);
+
+    /* ============================================================
+       BOOT
+    ============================================================ */
+    board = Array(N * N).fill(null);
+    buildBoard();
+    render();
+    updateStatus();
+    updateScoreLabels();
+
+    // Rebuild board on resize so it stays correctly sized on rotation / resize
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        buildBoard();
+        render();
+        updateStatus();
+      }, 120);
+    });
+  </script>
+
+</body>
+</html>
