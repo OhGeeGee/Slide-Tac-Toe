@@ -589,6 +589,37 @@
       board = saved;
     }
 
+    /* ============================================================
+       MINIMAX BOT — with alpha-beta pruning and depth limiting
+       
+       Minimax works by simulating all possible future moves to a
+       certain depth, scoring each outcome, and picking the move
+       that guarantees the best result assuming perfect play.
+       
+       Alpha-beta pruning skips branches that cannot possibly affect
+       the final decision — makes it fast enough to run in-browser.
+       
+       Depth limits by grid size (branching factor grows with N):
+         3×3 → depth 6  (fast, near-perfect play)
+         4×4 → depth 4  (good balance of speed vs strength)
+         5×5 → depth 3  (responsive, still much smarter than rules)
+    ============================================================ */
+
+    // How many moves ahead to look per grid size
+    const MINIMAX_DEPTH = { 3: 6, 4: 4, 5: 3 };
+
+    /* ---- Apply a shift to a board array, returns a new array ---- */
+    function applyShiftToBoard(b, shift) {
+      const saved = board;
+      board = b;
+      if      (shift.type === "row-left")  shiftRowLeft(shift.index);
+      else if (shift.type === "row-right") shiftRowRight(shift.index);
+      else if (shift.type === "col-up")    shiftColUp(shift.index);
+      else if (shift.type === "col-down")  shiftColDown(shift.index);
+      board = saved;
+    }
+
+    /* ---- All possible shift moves for current N ---- */
     function buildAllShifts() {
       const shifts = [];
       for (let i = 0; i < N; i++) {
@@ -600,52 +631,131 @@
       return shifts;
     }
 
+    /* ---- Heuristic score for a board state (used at depth limit) ----
+       Counts how many lines each side is "threatening":
+         - Lines with N-1 symbols and 1 empty = strong threat
+         - Lines with N-2 symbols and rest empty = weaker threat
+       Returns a positive score for O advantage, negative for X.
+    ---- */
+    function heuristicScore(b) {
+      let score = 0;
+      for (let line of WIN_LINES) {
+        let oCount = 0, xCount = 0;
+        for (let i of line) {
+          if (b[i] === "O") oCount++;
+          else if (b[i] === "X") xCount++;
+        }
+        // Only score lines that are not blocked by both symbols
+        if (xCount === 0) score += oCount * oCount;   // O's threat
+        if (oCount === 0) score -= xCount * xCount;   // X's threat
+      }
+      return score;
+    }
+
+    /* ---- Generate all moves for a given board + whose turn it is ----
+       Returns array of { board: [...], move: {type, ...} }
+       Moves are: place symbol in each empty cell, or shift any row/col.
+    ---- */
+    function generateMoves(b, symbol) {
+      const moves = [];
+
+      // Placement moves
+      for (let i = 0; i < N * N; i++) {
+        if (!b[i]) {
+          const nb = [...b];
+          nb[i] = symbol;
+          moves.push({ board: nb, move: { type: "place", index: i } });
+        }
+      }
+
+      // Shift moves
+      for (let shift of buildAllShifts()) {
+        const nb = [...b];
+        applyShiftToBoard(nb, shift);
+        moves.push({ board: nb, move: { type: shift.type, index: shift.index } });
+      }
+
+      return moves;
+    }
+
+    /* ---- Minimax with alpha-beta pruning ----
+       b         = board array to evaluate
+       depth     = how many more levels to search
+       isMaxing  = true when it's the bot's turn (O), false for player (X)
+       alpha     = best score the maximiser (O) is guaranteed so far
+       beta      = best score the minimiser (X) is guaranteed so far
+       Returns a score: +large = good for O, -large = good for X
+    ---- */
+    function minimax(b, depth, isMaxing, alpha, beta) {
+      // Check terminal states first
+      const result = checkWinner(b);
+      if (result) {
+        if (result.winner === "O")    return  1000 + depth;  // O wins (sooner = better)
+        if (result.winner === "X")    return -1000 - depth;  // X wins (sooner = worse)
+        if (result.winner === "DRAW") return 0;
+      }
+      if (b.every(v => v !== null)) return 0;  // board full, draw
+
+      // At depth limit use heuristic instead of searching deeper
+      if (depth === 0) return heuristicScore(b);
+
+      const symbol = isMaxing ? "O" : "X";
+      const moves  = generateMoves(b, symbol);
+
+      if (isMaxing) {
+        // Bot (O) wants to MAXIMISE the score
+        let best = -Infinity;
+        for (let { board: nb } of moves) {
+          const score = minimax(nb, depth - 1, false, alpha, beta);
+          best  = Math.max(best, score);
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;   // beta cut-off — prune remaining branches
+        }
+        return best;
+      } else {
+        // Player (X) wants to MINIMISE the score
+        let best = +Infinity;
+        for (let { board: nb } of moves) {
+          const score = minimax(nb, depth - 1, true, alpha, beta);
+          best = Math.min(best, score);
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;   // alpha cut-off — prune remaining branches
+        }
+        return best;
+      }
+    }
+
     /* ============================================================
-       Bot AI
-       Returns { shifted: {type, index} } if Bot shifted, else null.
+       BOT MOVE — calls minimax to find the best move, then applies it
+       Returns { shifted: {type, index} } if the best move was a shift,
+       or null if it was a placement (board already updated).
     ============================================================ */
     function botMove() {
-      // 1. Win by placing O
-      for (let i = 0; i < N * N; i++) {
-        if (!board[i]) {
-          board[i] = "O";
-          if (checkWinner(board)) return null;
-          board[i] = null;
+      const depth  = MINIMAX_DEPTH[N] || 3;
+      const moves  = generateMoves(board, "O");
+
+      let bestScore = -Infinity;
+      let bestMove  = null;
+      let bestBoard = null;
+
+      for (let { board: nb, move } of moves) {
+        // Score this move from the player's (minimiser's) perspective next
+        const score = minimax(nb, depth - 1, false, -Infinity, +Infinity);
+        if (score > bestScore) {
+          bestScore = score;
+          bestMove  = move;
+          bestBoard = nb;
         }
       }
-      // 2. Block player win by placing
-      for (let i = 0; i < N * N; i++) {
-        if (!board[i]) {
-          board[i] = "X";
-          if (checkWinner(board)) { board[i] = "O"; return null; }
-          board[i] = null;
-        }
-      }
-      // 3. Win by shifting
-      const shifts = buildAllShifts();
-      for (let s of shifts) {
-        const test = [...board];
-        applyShiftToBoard(test, s);
-        const result = checkWinner(test);
-        if (result && result.winner === "O") {
-          applyShiftToBoard(board, s);
-          return { shifted: s };
-        }
-      }
-      // 4. Take centre
-      const mid = Math.floor(N / 2);
-      if (!board[idx(mid, mid)]) { board[idx(mid, mid)] = "O"; return null; }
-      // 5. Place anywhere empty
-      const empty = board.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
-      if (empty.length > 0) {
-        board[empty[Math.floor(Math.random() * empty.length)]] = "O";
-        return null;
-      }
-      // 6. Random shift
-      if (shifts.length > 0) {
-        const s = shifts[Math.floor(Math.random() * shifts.length)];
-        applyShiftToBoard(board, s);
-        return { shifted: s };
+
+      if (!bestMove) return null;
+
+      // Apply the chosen board state
+      for (let i = 0; i < N * N; i++) board[i] = bestBoard[i];
+
+      // Return shift info so the caller can animate it; placement returns null
+      if (bestMove.type !== "place") {
+        return { shifted: { type: bestMove.type, index: bestMove.index } };
       }
       return null;
     }
